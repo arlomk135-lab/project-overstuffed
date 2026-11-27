@@ -1,0 +1,8 @@
+Todo: Clean up files better
+block face culling
+debug vision
+split Program and Game.cs to make program just initialize window
+github commit
+Lod Based rendering foundation
+Render a single 16x16x16 procedural voxel chunk with basic noise height and face culling
+understand the scope of what i want the terrain to be like
