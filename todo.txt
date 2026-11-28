@@ -1,8 +1,9 @@
 Todo: Clean up files better
-block face culling
 debug vision
-split Program and Game.cs to make program just initialize window
-github commit
 Lod Based rendering foundation
-Render a single 16x16x16 procedural voxel chunk with basic noise height and face culling
 understand the scope of what i want the terrain to be like
+Chunk generation around the player. not like minecraft's chunk generation since it is going to use lods and block face fulling the render distance will be as far as the eye can see.
+Textures
+implement Lod
+implement Placeholder gui 
+implement the ability on lower end hardware to have a render distance. meaning the chunks will have to be unloaded and loaded as the player moves without reseting chunks
