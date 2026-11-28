@@ -3,12 +3,17 @@ using System.Numerics;
 using Raylib_cs;
 using Overstuffed.Player;
 using Overstuffed.world;
+using System.Diagnostics;
 
-const int screenWidth = 800;
-const int screenHeight = 450;
+
+
+
+const int screenWidth = 2560;
+const int screenHeight = 1440;
 
 Raylib.InitWindow(screenWidth, screenHeight, "project");
-Raylib.SetTargetFPS(60);
+Rlgl.SetClipPlanes(0.1, 2000.0);
+//Raylib.SetTargetFPS(60);
 Raylib.ChangeDirectory(AppContext.BaseDirectory);
 
 // 1. Load & configure shaders
@@ -29,50 +34,85 @@ Raylib.SetShaderValue(sobelShader, Raylib.GetShaderLocation(sobelShader, "outlin
 
 // 2. Initialize render target, player, and world
 RenderTexture2D target = Raylib.LoadRenderTexture(screenWidth, screenHeight);
-PlayerCamera player = new PlayerCamera(new Vector3(20f, 20f, 20f), new Vector3(8f, 4f, 8f));
-Terrain terrain = new Terrain(celShader);
+PlayerCamera player = new PlayerCamera(new Vector3(512f, 40f, 512f), new Vector3(8f, 4f, 8f));
+WorldManager world = new WorldManager(celShader);
+
+
+double lastStatTime = -1.0;
+string perfText = "";
 // 3. Main game loop
 while (!Raylib.WindowShouldClose())
 {
-    // Update
+  // Update
     player.Update();
+    world.Update(player.Camera.Position);
 
     if (Raylib.IsKeyPressed(KeyboardKey.R))
     {
-        terrain.Generate();
+        world.Unload();
+        world = new WorldManager(celShader);
     }
 
-    // Draw 3D scene into the render texture
-    Raylib.BeginTextureMode(target);
-    Raylib.ClearBackground(Color.SkyBlue);
-    Raylib.BeginMode3D(player.Camera);
+    if (Raylib.GetTime() - lastStatTime >= 1.0)
+    {
+        lastStatTime = Raylib.GetTime();
+        double ramMB = Process.GetCurrentProcess().WorkingSet64 / (1024.0 * 1024.0);
+        perfText = $"RAM: {ramMB:F1} MB | CPU: {GetCpuTemp()} | GPU: {GetGpuTemp()}";
+    }
 
-    terrain.Draw();
-
-    Raylib.EndMode3D();
-    Raylib.EndTextureMode();
-
-    // Draw render texture to screen with Sobel post-processing
+    // Draw directly to screen (no RenderTexture or Sobel outlines)
     Raylib.BeginDrawing();
-    Raylib.ClearBackground(Color.Black);
-    Raylib.BeginShaderMode(sobelShader);
+    Raylib.ClearBackground(Color.SkyBlue);
 
-    Raylib.DrawTextureRec(
-        target.Texture,
-        new Rectangle(0, 0, target.Texture.Width, -target.Texture.Height),
-        Vector2.Zero,
-        Color.White
-    );
+    Raylib.BeginMode3D(player.Camera);
+        world.Draw(player.Camera);
+    Raylib.EndMode3D();
 
-    Raylib.EndShaderMode();
+    // FPS counter in top-left corner
+    Raylib.DrawFPS(10, 10);
+    Raylib.DrawText($"Drawn Chunks: {world.VisibleChunksDrawn} / {WorldManager.ChunksPerSide * WorldManager.ChunksPerSide}", 10, 85, 20, Color.DarkGray);
+    Raylib.DrawText(perfText, 10, 35, 20, Color.DarkGray);
+    Raylib.DrawText($"Pos: {player.Camera.Position:F1} | Target: {player.Camera.Target:F1}", 10, 60, 20, Color.DarkGray);
+
     Raylib.EndDrawing();
 }
 
+
+
 // 4. Cleanup
-terrain.Unload();
+world.Unload();
 Raylib.UnloadRenderTexture(target);
 Raylib.UnloadShader(celShader);
 Raylib.UnloadShader(sobelShader);
 Raylib.CloseWindow();
+
+static string GetCpuTemp()
+{
+    try
+    {
+        string raw = File.ReadAllText("/sys/class/thermal/thermal_zone0/temp").Trim();
+        if (double.TryParse(raw, out double milliC))
+            return $"{milliC / 1000.0:F1}C";
+    }
+    catch { }
+    return "N/A";
+}
+
+static string GetGpuTemp()
+{
+    try
+    {
+        var psi = new ProcessStartInfo("nvidia-smi", "--query-gpu=temperature.gpu --format=csv,noheader,nounits")
+        {
+            RedirectStandardOutput = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        using var proc = Process.Start(psi);
+        string output = proc?.StandardOutput.ReadToEnd().Trim() ?? "";
+        return string.IsNullOrEmpty(output) ? "N/A" : $"{output}C";
+    }
+    catch { return "N/A"; }
+}
 
 

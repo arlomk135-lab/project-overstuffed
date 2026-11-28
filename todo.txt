@@ -1,9 +1,33 @@
-Todo: Clean up files better
-debug vision
-Lod Based rendering foundation
-understand the scope of what i want the terrain to be like
-Chunk generation around the player. not like minecraft's chunk generation since it is going to use lods and block face fulling the render distance will be as far as the eye can see.
-Textures
-implement Lod
-implement Placeholder gui 
-implement the ability on lower end hardware to have a render distance. meaning the chunks will have to be unloaded and loaded as the player moves without reseting chunks
+========================================
+OVERSTUFFED - MASTER TODO LIST
+========================================
+
+[OPTIMIZATION TODO]
+
+Tier 1: Slash Triangle Count (GPU Bandwidth)
+1. [ ] Cross-Chunk Border Culling: Stop emitting the 4 underground dirt walls and bottom floor on every chunk (16,384 chunks × 4 walls = millions of hidden triangles currently sitting underground).
+2. [ ] Greedy Meshing (2D Face Merging): Scan each slice of a chunk and merge adjacent faces of the same block color into the largest possible single quad (drops a flat 16×16 meadow from 512 triangles down to 2 triangles).
+3. [ ] 3D Bottom-Face Culling: Since terrain is viewed from above, skip generating bottom faces (Face.Bottom) entirely unless caves/overhangs exist.
+
+Tier 2: Eliminate CPU Draw-Call Bottlenecks
+4. [ ] Front-to-Back Distance Sorting: Sort visible chunks nearest-to-farthest before drawing so the GPU's Early-Z hardware discards distant pixels hidden behind foreground hills.
+5. [ ] Super-Chunk / Region Batching (8×8 Chunks = 1 Mesh): Group distant LOD 2 and LOD 3 chunks (128×128 blocks) into single combined meshes to slash CPU draw calls from 16,384 down to ~250.
+6. [ ] Compact Vertex Packing (16 bytes instead of 36 bytes per vertex): Pack position, normal direction (0–5 index), and color into compact vertex attributes to cut VRAM usage and memory bandwidth by over 50%.
+
+Tier 3: Zero-Stutter Streaming & Memory Efficiency (CPU & RAM)
+7. [ ] Multi-Threaded Async Mesh Building (Task.Run / Channel): Move ChunkMesher off the main thread onto background worker threads so the main thread only uploads finished byte arrays to VRAM.
+8. [ ] Array Pooling (ArrayPool<T>): Reuse vertex/normal/color buffers across chunk rebuilds instead of allocating new lists thousands of times, eliminating Garbage Collector micro-stutters.
+9. [ ] Flat 1D Block ID Array (byte[]) + Heightmap Fast-Path: Replace bool[,,] with a cache-friendly 1D byte[] array and a max-height map per chunk to skip empty air layers above the highest block immediately.
+
+
+[CONTENT & ARCHITECTURE TODO]
+1. [ ] Clean up files better: Split game loop out of Program.cs into Game.cs and standardize folder casing.
+2. [ ] Debug vision toggle: Add an F3 hotkey for wireframe mode and toggling the telemetry HUD.
+3. [ ] Circular render radius & low-end render distance: Stream chunks in a ~350-chunk radius (36.7% of 1024^2 chunks) and allow unloading/reloading meshes on lower-end hardware without resetting chunk data.
+4. [ ] World curvature + atmospheric horizon fog shader: Curve distant terrain downward and blend into the sky color to eliminate flat world edges and hide chunk streaming.
+5. [ ] Polish LOD terrain sampling: Average height across step × step blocks so distant hills match close-up silhouettes.
+6. [ ] Understand & define terrain scope: Tune Perlin noise scale/octaves for valleys, ridges, water level, and distinct biomes.
+7. [ ] Textures & texture atlas UVs.
+8. [ ] Player collision & movement physics: Walk and jump on terrain instead of clipping through blocks.
+9. [ ] Implement placeholder GUI: Settings menu for render distance/FOV and basic HUD.
+
