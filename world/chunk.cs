@@ -46,6 +46,11 @@ public class Chunk
         return _blocks[x, y, z];
     }
 
+    public void InvalidateMesh()
+    {
+      CurrentLodStep = -1;
+    }
+
     public void Unload()
     {
         if (HasModel)

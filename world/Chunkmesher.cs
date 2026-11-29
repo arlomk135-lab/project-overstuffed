@@ -6,12 +6,41 @@ namespace Overstuffed.world;
 
 public static class ChunkMesher
 {
-    public static void BuildMesh(Chunk chunk, Shader shader, int step = 1)
+    public static void BuildMesh(Chunk chunk, Chunk? east, Chunk? west, Chunk? south, Chunk? north, Shader shader, int step = 1)
     {
         if (chunk.HasModel && chunk.CurrentLodStep == step) return;
 
         chunk.Unload();
         chunk.CurrentLodStep = step;
+
+
+    bool IsOccluded(int x, int z, int nx, int ny, int nz)
+{
+    if (ny >= Chunk.Size) return false;
+    if (ny < 0) return true;
+
+    // Inside the same chunk: check the exact neighbor cell at this chunk's LOD step
+    if (nx >= 0 && nx < Chunk.Size && nz >= 0 && nz < Chunk.Size)
+    {
+        return chunk.IsSolid(nx, ny, nz);
+    }
+
+    // Across chunk borders: only cull if neighbor uses the EXACT SAME LOD step
+    // (Prevents mismatched LOD seams & blue holes between LOD 1/2/4/8 boundaries)
+    Chunk? target = null;
+    int bx = nx, bz = nz;
+
+    if (nx >= Chunk.Size)      { target = east;  bx = 0; }
+    else if (nx < 0)           { target = west;  bx = Chunk.Size - step; }
+    else if (nz >= Chunk.Size) { target = south; bz = 0; }
+    else if (nz < 0)           { target = north; bz = Chunk.Size - step; }
+
+    if (target == null || target.CurrentLodStep != step) return false;
+
+    return target.IsSolid(bx, ny, bz);
+}
+
+
 
         List<float> vertices = new();
         List<float> normals = new();
@@ -28,16 +57,15 @@ public static class ChunkMesher
                 {
                     if (!chunk.IsSolid(x, y, z)) continue;
 
-                    bool isTop = !chunk.IsSolid(x, y + step, z);
+                    bool isTop = !IsOccluded(x, z, x, y + step, z);
                     Color col = isTop ? grassColor : dirtColor;
 
-                    if (!chunk.IsSolid(x, y + step, z)) AddFace(vertices, normals, colors, x, y, z, step, Face.Top, col);
-                    if (!chunk.IsSolid(x, y - step, z)) AddFace(vertices, normals, colors, x, y, z, step, Face.Bottom, col);
-                    if (!chunk.IsSolid(x + step, y, z)) AddFace(vertices, normals, colors, x, y, z, step, Face.Right, col);
-                    if (!chunk.IsSolid(x - step, y, z)) AddFace(vertices, normals, colors, x, y, z, step, Face.Left, col);
-                    if (!chunk.IsSolid(x, y, z + step)) AddFace(vertices, normals, colors, x, y, z, step, Face.Front, col);
-                    if (!chunk.IsSolid(x, y, z - step)) AddFace(vertices, normals, colors, x, y, z, step, Face.Back, col);
-                }
+                     if (!IsOccluded(x, z, x, y + step, z)) AddFace(vertices, normals, colors, x, y, z, step, Face.Top, col);
+                     if (!IsOccluded(x, z, x + step, y, z)) AddFace(vertices, normals, colors, x, y, z, step, Face.Right, col);
+                     if (!IsOccluded(x, z, x - step, y, z)) AddFace(vertices, normals, colors, x, y, z, step, Face.Left, col);
+                     if (!IsOccluded(x, z, x, y, z + step)) AddFace(vertices, normals, colors, x, y, z, step, Face.Front, col);
+                     if (!IsOccluded(x, z, x, y, z - step)) AddFace(vertices, normals, colors, x, y, z, step, Face.Back, col);
+               }
             }
         }
 

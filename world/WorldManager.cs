@@ -20,6 +20,7 @@ public class WorldManager
 
   public WorldManager(Shader shader, int maxRebuildsPerFrame = 32)
   {
+
     _shader = shader;
     _maxRebuildsPerFrame = maxRebuildsPerFrame;
 
@@ -34,6 +35,14 @@ public class WorldManager
       }
     }
   }
+
+  private Chunk? GetChunk(int cx, int cz)
+{
+    if (cx < 0 || cx >= ChunksPerSide || cz < 0 || cz >= ChunksPerSide)
+        return null;
+    return _chunks[cx, cz];
+}
+
   public void Update(Vector3 cameraPosition)
   {
     int camChunkX = (int)MathF.Floor(cameraPosition.X / Chunk.Size);
@@ -64,10 +73,24 @@ public class WorldManager
                 else if (dist <= Lod2MaxChunks) targetStep = 4;
                 else                            targetStep = 8;
 
-                if (chunk.CurrentLodStep != targetStep && rebuildsThisFrame < _maxRebuildsPerFrame)
+                int oldStep = chunk.CurrentLodStep;
+                if (oldStep != targetStep && rebuildsThisFrame < _maxRebuildsPerFrame)
                 {
-                    ChunkMesher.BuildMesh(chunk, _shader, targetStep);
+                    ChunkMesher.BuildMesh(chunk, 
+                                          GetChunk(cx + 1, cz),
+                                          GetChunk(cx - 1, cz),
+                                          GetChunk(cx, cz + 1),
+                                          GetChunk(cx, cz - 1),
+                                          _shader,
+                                          targetStep);
                     rebuildsThisFrame++;
+                    if (oldStep != -1)
+                    {
+                      GetChunk(cx + 1, cz)?.InvalidateMesh();
+                        GetChunk(cx - 1, cz)?.InvalidateMesh();
+                        GetChunk(cx, cz + 1)?.InvalidateMesh();
+                        GetChunk(cx, cz - 1)?.InvalidateMesh();
+                    }
                 }
       }
     }}
