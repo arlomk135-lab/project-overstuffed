@@ -6,6 +6,26 @@ namespace Overstuffed.world;
 
 public static class ChunkMesher
 {
+  int step)
+  {
+    for (int dx = 0; dx < step; dx++)
+    {
+      for (int dy = 0; dy < step; dy++)
+      {
+        for(int dz = 0; dz < step; dz++)
+        {
+          if (chunk.IsSolid(
+                x + dx,
+                y + dy,
+                x + dz))
+          {
+            return true;
+          }
+        }
+      }
+    }
+    return false;
+  }
     public static void BuildMesh(Chunk chunk, Chunk? east, Chunk? west, Chunk? south, Chunk? north, Shader shader, int step = 1)
     {
         if (chunk.HasModel && chunk.CurrentLodStep == step) return;
@@ -14,32 +34,51 @@ public static class ChunkMesher
         chunk.CurrentLodStep = step;
 
 
-    bool IsOccluded(int x, int z, int nx, int ny, int nz)
+bool IsOccluded(int x, int z, int nx, int ny, int nz)
 {
     if (ny >= Chunk.Size) return false;
     if (ny < 0) return true;
 
-    // Inside the same chunk: check the exact neighbor cell at this chunk's LOD step
-    if (nx >= 0 && nx < Chunk.Size && nz >= 0 && nz < Chunk.Size)
+    // Same chunk
+    if (nx >= 0 && nx < Chunk.Size &&
+        nz >= 0 && nz < Chunk.Size)
     {
-        return chunk.IsSolid(nx, ny, nz);
+        return IsLodCellSolid(chunk, nx, ny, nz, step);
     }
 
-    // Across chunk borders: only cull if neighbor uses the EXACT SAME LOD step
-    // (Prevents mismatched LOD seams & blue holes between LOD 1/2/4/8 boundaries)
+    // Neighboring chunk
     Chunk? target = null;
-    int bx = nx, bz = nz;
 
-    if (nx >= Chunk.Size)      { target = east;  bx = 0; }
-    else if (nx < 0)           { target = west;  bx = Chunk.Size - step; }
-    else if (nz >= Chunk.Size) { target = south; bz = 0; }
-    else if (nz < 0)           { target = north; bz = Chunk.Size - step; }
+    int bx = nx;
+    int bz = nz;
 
-    if (target == null || target.CurrentLodStep != step) return false;
+    if (nx >= Chunk.Size)
+    {
+        target = east;
+        bx = 0;
+    }
+    else if (nx < 0)
+    {
+        target = west;
+        bx = Chunk.Size - step;
+    }
+    else if (nz >= Chunk.Size)
+    {
+        target = south;
+        bz = 0;
+    }
+    else if (nz < 0)
+    {
+        target = north;
+        bz = Chunk.Size - step;
+    }
 
-    return target.IsSolid(bx, ny, bz);
+    // Don't cull against chunks with a different LOD.
+    if (target == null || target.CurrentLodStep != step)
+        return false;
+
+    return IsLodCellSolid(target, bx, ny, bz, step);
 }
-
 
 
         List<float> vertices = new();
@@ -55,7 +94,7 @@ public static class ChunkMesher
             {
                 for (int z = 0; z < Chunk.Size; z += step)
                 {
-                    if (!chunk.IsSolid(x, y, z)) continue;
+                    if (!IsLodCellSolid(chunk, x, y, z, step)) continue;
 
                     bool isTop = !IsOccluded(x, z, x, y + step, z);
                     Color col = isTop ? grassColor : dirtColor;
