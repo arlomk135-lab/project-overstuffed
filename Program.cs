@@ -12,7 +12,7 @@ const int screenWidth = 2560;
 const int screenHeight = 1440;
 
 Raylib.InitWindow(screenWidth, screenHeight, "project");
-Rlgl.SetClipPlanes(0.1, 2000.0);
+Rlgl.SetClipPlanes(0.1, 8000.0);
 //Raylib.SetTargetFPS(60);
 Raylib.ChangeDirectory(AppContext.BaseDirectory);
 
@@ -34,7 +34,7 @@ Raylib.SetShaderValue(sobelShader, Raylib.GetShaderLocation(sobelShader, "outlin
 
 // 2. Initialize render target, player, and world
 RenderTexture2D target = Raylib.LoadRenderTexture(screenWidth, screenHeight);
-PlayerCamera player = new PlayerCamera(new Vector3(512f, 40f, 512f), new Vector3(8f, 4f, 8f));
+PlayerCamera player = new PlayerCamera(new Vector3(4f, 4f, 4f), new Vector3(8f, 4f, 8f));
 WorldManager world = new WorldManager(celShader);
 
 

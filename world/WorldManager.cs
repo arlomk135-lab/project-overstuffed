@@ -5,7 +5,7 @@ namespace Overstuffed.world;
 
 public class WorldManager
 {
-  public const int WorldSizeBlocks = 1024;
+  public const int WorldSizeBlocks = 64;
   public const int ChunksPerSide = WorldSizeBlocks / Chunk.Size;
 
   public int Lod0MaxChunks { get; set; } = 6;
